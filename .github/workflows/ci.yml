@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Poetry
+        run: pip install poetry==1.8.3
+      - name: Install dependencies
+        run: poetry install --no-interaction
+      - name: Lint with Ruff
+        run: poetry run ruff check src/ tests/
+      - name: Format check
+        run: poetry run ruff format --check src/ tests/
+
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Poetry
+        run: pip install poetry==1.8.3
+      - name: Install dependencies
+        run: poetry install --no-interaction
+      - name: Type check with mypy
+        run: poetry run mypy src/ --ignore-missing-imports
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install Poetry
+        run: pip install poetry==1.8.3
+      - name: Install dependencies
+        run: poetry install --no-interaction
+      - name: Run tests
+        run: poetry run pytest -v --tb=short --cov=src --cov-report=term-missing
+      - name: Check test count
+        run: |
+          count=$(poetry run pytest --collect-only -q 2>/dev/null | tail -1 | grep -oP '\d+(?= test)')
+          echo "Collected $count tests"
+          if [ "$count" -lt 30 ]; then
+            echo "ERROR: Expected at least 30 tests, found $count"
+            exit 1
+          fi
